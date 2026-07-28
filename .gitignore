@@ -38,3 +38,14 @@ temp/
 # 虚拟机、共享文件、系统文件
 .DS_Store
 Thumbs.db
+# VS编译目录
+Debug/
+Release/
+*.pdb
+*.tlog
+*.idb
+*.obj
+*.log
+.vs/
+build/
+cmake-build-*
