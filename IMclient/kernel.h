@@ -37,6 +37,7 @@ public:
     void dealAddFriendRq(char* pbuf,int len ,long from);
     void dealFriendOffline(char* pbuf,int len ,long from);
     void dealHeartbeatRs(char* pbuf,int len ,long from);
+    void dealDeleteFriendRs(char* pbuf, int len, long from);
 
 public slots:
     void slots_recvLoginInfo(QString,QString);
@@ -48,6 +49,7 @@ public slots:
 public slots:
     void slots_recvServerData(char* pbuf,int len ,long from);
     void slots_addFriend(QString);//添加好友的槽函数
+    void slots_deleteFriend(int friendId);//删除好友，向服务端发送请求
 
 signals:
     void signals_sendDataTpClient(char* pbuf,int len,long from/*网络服务端用到的数据*/);

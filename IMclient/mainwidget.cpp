@@ -48,6 +48,16 @@ void MainWidget::setMyselfInfo(int iconid,QString name,QString feeling)
 }
 void MainWidget:: setFriendInfo(int userid,int iconid,QString name,QString feeling,int status)
 {
+    //若该好友已在列表中，则只更新其信息（含在线/离线图标），避免重复添加
+    for(frienditem* pExist:m_lstfriend)
+    {
+        if(pExist->getFriendId()==userid)
+        {
+            pExist->setInfo(userid,iconid,name,feeling,status);
+            return;
+        }
+    }
+
     //创建FriendItem
     frienditem* pFriItem=new frienditem;
 
@@ -65,6 +75,8 @@ void MainWidget:: setFriendInfo(int userid,int iconid,QString name,QString feeli
     {
         //要保证frienditem创建出来后，才能绑定
         connect(pFriItem,SIGNAL(signals_sendIdMsg(int ,QString)),this,SIGNAL(signals_SendMsgToKernel(int ,QString)));
+        //绑定好友项的右键删除请求
+        connect(pFriItem,SIGNAL(signals_deleteFriendReq(int)),this,SLOT(slots_deleteFriendReq(int)));
 
     }
 }
@@ -139,6 +151,50 @@ void MainWidget::setFriendOffline(int friendId)
         if(pItem->getFriendId()==friendId)//匹配上了
         {
             pItem->setFriendOffline();//将这个朋友下线
+        }
+    }
+}
+//处理好友项右键“删除好友”请求
+void MainWidget::slots_deleteFriendReq(int friendId)
+{
+    //找到该好友的昵称，用于提示
+    QString name;
+    for(frienditem* pItem:m_lstfriend)
+    {
+        if(pItem->getFriendId()==friendId)
+        {
+            name=pItem->getFriendName();
+            break;
+        }
+    }
+    //二次确认，避免误删
+    QMessageBox::StandardButton but=QMessageBox::question(this,"删除好友",
+        QString("确定要删除好友“%1”吗？").arg(name),
+        QMessageBox::Yes|QMessageBox::No);
+    if(but==QMessageBox::Yes)
+    {
+        //通知Kernel向服务端发送删除好友请求
+        emit signals_deleteFriend(friendId);
+    }
+}
+//从好友列表中移除指定好友
+void MainWidget::removeFriend(int friendId)
+{
+    int count=ui->lw_friendList->count();
+    for(int i=0;i<count;i++)
+    {
+        QListWidgetItem* pItem=ui->lw_friendList->item(i);
+        frienditem* pFriItem=qobject_cast<frienditem*>(ui->lw_friendList->itemWidget(pItem));
+        if(pFriItem&&pFriItem->getFriendId()==friendId)
+        {
+            //从列表控件移除该行（同时接管item的所有权）
+            QListWidgetItem* pRemoved=ui->lw_friendList->takeItem(i);
+            delete pRemoved;
+            //先从好友链表中移除，再销毁控件
+            m_lstfriend.remove(pFriItem);
+            pFriItem->close();
+            delete pFriItem;
+            break;
         }
     }
 }

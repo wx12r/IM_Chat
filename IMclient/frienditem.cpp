@@ -4,11 +4,16 @@
 #include<QBitmap>
 #include<QDebug>
 #include<QTime>
+#include<QMenu>
+#include<QAction>
+#include<QMouseEvent>
 frienditem::frienditem(QWidget *parent) :
     QWidget(parent),
     ui(new Ui::frienditem),m_pChatDia(nullptr)
 {
     ui->setupUi(this);
+    //为头像按钮安装事件过滤器，拦截右键点击
+    ui->pb_friImg->installEventFilter(this);
 }
 
 frienditem::~frienditem()
@@ -80,4 +85,36 @@ void frienditem::setFriendOffline()
     ui->pb_friImg->setIcon(QBitmap(QString(":/tx/%1.png").arg(m_iconId)));
     m_status=DEF_STATUS_OFFLINE;
 
+}
+//拦截头像按钮上的右键点击，弹出“删除好友”菜单
+bool frienditem::eventFilter(QObject* watched, QEvent* event)
+{
+    if(watched==ui->pb_friImg && event->type()==QEvent::MouseButtonPress)
+    {
+        QMouseEvent* me=static_cast<QMouseEvent*>(event);
+        if(me->button()==Qt::RightButton)
+        {
+            QMenu menu;
+            QAction* pDelete=menu.addAction("删除好友");
+            QAction* pSel=menu.exec(me->globalPos());
+            if(pSel==pDelete)
+            {
+                emit signals_deleteFriendReq(friendId);
+            }
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched,event);
+}
+//在好友项其余区域右键也弹出“删除好友”菜单
+void frienditem::contextMenuEvent(QContextMenuEvent* event)
+{
+    QMenu menu;
+    QAction* pDelete = menu.addAction("删除好友");
+    QAction* pSel = menu.exec(event->globalPos());
+    if(pSel == pDelete)
+    {
+        //向上层发送删除该好友的请求（携带好友id）
+        emit signals_deleteFriendReq(friendId);
+    }
 }

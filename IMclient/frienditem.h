@@ -2,6 +2,7 @@
 #define FRIENDITEM_H
 
 #include <QWidget>
+#include <QContextMenuEvent>
 #include"chatdia.h"
 namespace Ui {
 class frienditem;
@@ -30,11 +31,18 @@ public:
    int getFriendId(){return friendId;}
    void setFriendOffline();
 
+protected:
+   //右键菜单事件：在好友项上右键弹出“删除好友”
+   void contextMenuEvent(QContextMenuEvent* event);
+   //事件过滤器：拦截头像按钮上的右键点击
+   bool eventFilter(QObject* watched, QEvent* event);
+
 private slots:
    void on_pb_friImg_clicked();
    void slots_recvMsgAndSend(QString );
 signals:
    void signals_sendIdMsg(int ,QString);
+   void signals_deleteFriendReq(int friendId);//请求删除该好友
 
 };
 

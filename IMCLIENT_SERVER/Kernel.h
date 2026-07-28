@@ -1,10 +1,10 @@
 #pragma once
 #include"mediator/INetMediator.h"
 #include<map>
-#include<ctime>
 #include"MySQL/CMySql.h"
 #include"net/def.h"
 #include<iostream>
+#include<ctime>
 using namespace std;
 class Kernel
 {
@@ -12,7 +12,7 @@ public:
 
 	static Kernel* pKernel;
 	CMySql m_sql;
-	//成员变量函数指针
+	//定义类成员函数指针
 	typedef void (Kernel::* PFUN)(char* data, int len, unsigned long from);
 	Kernel();
 	~Kernel();
@@ -20,11 +20,11 @@ public:
 	//初始化函数指针数组
 	void SetArrayFun();
 
-	//打开服务器
+	//打开服务端
 	bool startServer();
-	//关闭服务器
+	//关闭服务端
 	void closeServer();
-	//处理接收客户端的数据
+	//处理接收客户端数据
 	void dealData(char* data,int len,unsigned long from);
 	//处理注册请求
 	void dealRegisterRq(char* data, int len, unsigned long from);
@@ -38,22 +38,24 @@ public:
 	void dealAddFriendRq(char* data, int len, unsigned long from);
 	//处理添加好友回复
 	void dealAddFriendRs(char* data, int len, unsigned long from);
-	//处理心跳请求
+	//handle delete-friend request
+	void dealDeleteFriendRq(char* data, int len, unsigned long from);
+	//handle heartbeat request
 	void dealHeartbeatRq(char* data, int len, unsigned long from);
-	//根据自己的id查询自己和好友信息
+	//根据自己的id查询到自己和好友信息
 	void sendUserInfoAndFriend(int userId);
 	//根据用户id查询用户信息
-	void getInfoById(int id, PROT_FRIEND_INFO* info/*根据用户id查询用户信息*/);
+	void getInfoById(int id, PROT_FRIEND_INFO* info/*输出参数，根据id查询到的信息*/);
 
 private:
 	INetMediator* m_pMediator;
-	//记录每个用户最近一次心跳的时间
-	map<int, time_t> m_mapIdToLastHeartbeat;
 public:
-	//成员变量函数指针
+	//定义类成员函数指针
 	PFUN m_arrFun[PROT_BASE_COUNT];
-	//保存在线用户的id和socket(登录时保存，下线时删除)
+	//保存上线用户的id和socket(上线时保存，下线时删除)
 	map<int, SOCKET>m_mapIdToSocket;
+	//record last heartbeat time per user id (login saves, heartbeat updates)
+	map<int, time_t> m_mapIdToLastHeartbeat;
 
 };
 

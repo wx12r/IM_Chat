@@ -38,6 +38,9 @@
 //心跳协议
 #define DEF_HEARTBEAT_RQ    (DEF_BASE_PACKAGETYPE+10)
 #define DEF_HEARTBEAT_RS    (DEF_BASE_PACKAGETYPE+11)
+//删除好友协议
+#define DEF_DELETE_FRIEND_RQ  (DEF_BASE_PACKAGETYPE+12)
+#define DEF_DELETE_FRIEND_RS  (DEF_BASE_PACKAGETYPE+13)
 //注册结果
 #define DEF_REGISTER_SUC 0
 #define DEF_REGISTER_NAME_EXISTS 1
@@ -185,6 +188,22 @@ struct PROT_HEARTBEAT_RS{
     packageType packType;
     int userId;
     PROT_HEARTBEAT_RS(int _userId=0):packType(DEF_HEARTBEAT_RS),userId(_userId){}
+};
+
+//删除好友请求
+struct PROT_DELETE_FRIEND_RQ{
+    packageType packType;
+    int myid;
+    int friendId;
+    PROT_DELETE_FRIEND_RQ(int _myid=0,int _friendId=0):packType(DEF_DELETE_FRIEND_RQ),myid(_myid),friendId(_friendId){}
+};
+
+//删除好友回复
+struct PROT_DELETE_FRIEND_RS{
+    packageType packType;
+    int result;
+    int friendId;
+    PROT_DELETE_FRIEND_RS(int _result=0,int _friendId=0):packType(DEF_DELETE_FRIEND_RS),result(_result),friendId(_friendId){}
 };
 
 #endif //__DEF_H__

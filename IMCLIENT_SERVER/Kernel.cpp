@@ -2,7 +2,7 @@
 #include"mediator/TcpServerMediator.h"
 
 
-//静态成员变量初始化
+//静态成员类外初始化
 Kernel* Kernel::pKernel=nullptr;
 Kernel::Kernel():m_pMediator(nullptr){
 	pKernel = this;//因为已经在IMServer中new了
@@ -24,28 +24,19 @@ void  Kernel::SetArrayFun()
 	//初始化数组
 	memset(m_arrFun,0,sizeof(m_arrFun));
 
-	//把函数地址存到数组里
+	//把函数地址保存到数组中
 	m_arrFun[DEF_REGISTER_RQ - DEF_BASE_PACKAGETYPE] = &Kernel::dealRegisterRq;
 	m_arrFun[DEF_LOGIN_RQ - DEF_BASE_PACKAGETYPE] = &Kernel::dealLoginRq;
 	m_arrFun[DEF_FRIEND_OFFLINE - DEF_BASE_PACKAGETYPE] = &Kernel::dealOfflineRq;
 	m_arrFun[DEF_CHATMSG_RQ - DEF_BASE_PACKAGETYPE] = &Kernel::dealChatRq;
 	m_arrFun[DEF_ADD_FRIEND_RQ - DEF_BASE_PACKAGETYPE] = &Kernel::dealAddFriendRq;
 	m_arrFun[DEF_ADD_FRIEND_RS - DEF_BASE_PACKAGETYPE] = &Kernel::dealAddFriendRs;
+	m_arrFun[DEF_DELETE_FRIEND_RQ - DEF_BASE_PACKAGETYPE] = &Kernel::dealDeleteFriendRq;
 	m_arrFun[DEF_HEARTBEAT_RQ - DEF_BASE_PACKAGETYPE] = &Kernel::dealHeartbeatRq;
 
 
 }
-//处理心跳请求
-void Kernel::dealHeartbeatRq(char* data, int len, unsigned long from)
-{
-	PROT_HEARTBEAT_RQ* rq = (PROT_HEARTBEAT_RQ*)data;
-	//记录该用户最近一次心跳的时间
-	m_mapIdToLastHeartbeat[rq->userId] = time(nullptr);
-	//给客户端回复心跳包
-	PROT_HEARTBEAT_RS rs(rq->userId);
-	m_pMediator->sendData((char*)&rs, sizeof(rs), from);
-}
-//打开服务器
+//打开服务端
 bool Kernel::startServer(){
 	SetArrayFun();
 	//打开网络
@@ -69,31 +60,31 @@ bool Kernel::startServer(){
 	}
 	return true;
 }
-//关闭服务器
+//关闭服务端
 void Kernel::closeServer() {
 	//关闭网络
 	m_pMediator->closeNet();
-	//TODO：断开数据库的连接
+	//TODO：断开与数据库的连接
 	m_sql.DisConnect();
 }
 
-//处理接收客户端的数据(根据packageType调用对应的结构体)
+//处理接收客户端数据(根据packageType区分是哪一个结构体)
 void Kernel::dealData(char* data, int len, unsigned long from)
 {
 	cout << __func__<<endl;
-	////测试代码：打印接收到的数据，给客户端回一条消息
+	////测试代码：打印接收到的数据，给客户端一个消息
 	//cout << " TcpServerMediator::transmitData:" << data << endl;
 	//char s[] = "jadijsais";
 	//m_pMediator->sendData(s, sizeof(s), from);
 	
 	//取出Type值
 	packageType type = *(packageType*)data;
-	//根据type值计算数组下标
+	//根据type值计算数组大小
 	int index = type - DEF_BASE_PACKAGETYPE;
 	//判断数组下标是否在有效范围内
 	if (index>=0&&index< PROT_BASE_COUNT)
 	{
-		//根据数组下标取出处理函数地址
+		//根据数组下标取出函数地址
 		PFUN p = m_arrFun[index];
 		//判断指针是否为空
 		if (p)
@@ -111,7 +102,7 @@ void Kernel::dealData(char* data, int len, unsigned long from)
 	{
 		cout << "Kernel::dealDat type1:" << type<<endl;
 	}
-	//释放空间
+	//回收空间
 	if (data)
 	{
 		delete[]data;
@@ -127,14 +118,14 @@ void Kernel::dealRegisterRq(char* data, int len, unsigned long from)
 	//打印收到的数据
 	cout << " rq->name:" << rq->name << ", rq->tel:" << rq->tel << ",rq->pass:" << rq->pass << endl;
 
-	//连接数据库根据电话查询电话是否存在
+	//从数据库根据电话号码查询电话号码
 	list<string> lstStr;
 	char sqlBuf[1024] = "";
 	sprintf_s(sqlBuf, "select tel from t_user where tel='%s';", rq->tel);
 
 	if (!m_sql.SelectMySql(sqlBuf,1, lstStr))
 	{
-		//sql写错了才会失败，打印日志，把sql拷贝到workBench中执行
+		//sql语句错了才会失败，把日志里的sql语句拷贝到workBench里执行
 		cout << "查询数据库失败"<<sqlBuf << endl;
 		return ;
 	}
@@ -144,17 +135,17 @@ void Kernel::dealRegisterRq(char* data, int len, unsigned long from)
 	//判断查询结果是否为空
 	if (0!=lstStr.size())
 	{
-		//如果查询结果不为空，电话号码已被注册，注册失败
+		//如果查询结果不为空，电话号码被注册过，注册失败
 		rs.result = DEF_REGISTER_TEL_EXISTS;
 	}
 	else
 	{
-		//查询结果为空，说明电话号码未被注册
-		//连接数据库根据昵称查询昵称
+		//查询结果为空，说明电话号未被注册
+		//从数据库根据昵称查询昵称
 		sprintf_s(sqlBuf,"select name from t_user where name='%s';",rq->name);
 		if (!m_sql.SelectMySql(sqlBuf,1,lstStr))
 		{
-			//sql写错了才会失败，打印日志，把sql拷贝到workBench中执行
+			//sql语句错了才会失败，把日志里的sql语句拷贝到workBench里执行
 			cout << "查询数据库失败" << sqlBuf << endl;
 			return;
 		}
@@ -162,7 +153,7 @@ void Kernel::dealRegisterRq(char* data, int len, unsigned long from)
 		//判断查询结果是否为空
 		if (0!=lstStr.size())
 		{
-			//如果查询结果不为空，昵称已被注册，注册失败
+			//如果查询结果不为空，昵称被注册过，注册失败
 			rs.result = DEF_REGISTER_NAME_EXISTS;
 		}
 		else
@@ -190,7 +181,7 @@ void Kernel::dealLoginRq(char* data, int len, unsigned long from)
 	PROT_LOGIN_RQ* rq = (PROT_LOGIN_RQ*)data;
 	cout <<" rq->tel:" << rq->tel << ",rq->pass:" << rq->pass << endl;
 
-	//连接数据库根据电话查询对应用户id
+	//从数据库根据电话号码查询密码和用户id
 	list<string>lstStr;
 	char sqlBuf[1024] = "";
 	sprintf_s(sqlBuf,"select pass,id from t_user where tel ='%s';",rq->tel);
@@ -211,7 +202,7 @@ void Kernel::dealLoginRq(char* data, int len, unsigned long from)
 	}
 	else
 	{
-		//查询结果不为空，从查询结果list取出密码和id
+		//查询结果不为空，从查询结果list中取出密码和id
 		string pass = lstStr.front();
 		lstStr.pop_front();
 		int id = stoi(lstStr.front());
@@ -223,16 +214,16 @@ void Kernel::dealLoginRq(char* data, int len, unsigned long from)
 			//密码相同，登录成功DEF_LOGIN_SUC
 			rs.result = DEF_LOGIN_SUC;
 			rs.userId = id;
-			//保存在线用户的id和socket
+			//保存上线用户的id和socket
 			m_mapIdToSocket[id] = from;
 			m_pMediator->sendData((char*)&rs, sizeof(rs), from);
-			//根据自己的id查询自己和好友信息
+			//根据自己的id查询到自己和好友信息
 			sendUserInfoAndFriend(id);
 			
 		}
 		else
 		{
-			//密码不相同，登录失败，返回结果DEF_LOGIN_PASS_ERR
+			//密码不相同，登录失败，密码错误。DEF_LOGIN_PASS_ERR
 			rs.result = DEF_LOGIN_PASS_ERR;
 			//给客户端回复登录结果
 			m_pMediator->sendData((char*)&rs, sizeof(rs), from);
@@ -243,14 +234,14 @@ void Kernel::dealLoginRq(char* data, int len, unsigned long from)
 	
 }
 
-//根据自己的id查询自己和好友信息
+//根据自己的id查询到自己和好友信息
 void Kernel::sendUserInfoAndFriend(int userId)
 {
 	cout << __func__ << endl;
 	//1.根据自己的id查询自己的信息
 	PROT_FRIEND_INFO userInfo;
 	getInfoById(userId, &userInfo);
-	//2.把自己的信息回复给客户端
+	//2.把自己的信息发回给客户端
 	if (m_mapIdToSocket.count(userId)>0)
 	{
 		m_pMediator->sendData((char*)&userInfo,sizeof(userInfo),m_mapIdToSocket[userId]);
@@ -272,9 +263,9 @@ void Kernel::sendUserInfoAndFriend(int userId)
 
 	while (lstStr.size()>0/*好友id列表不为空*/)
 	{
-		//取出一个好友的id
+		//取出第一个好友的id
 		friendId = stoi(lstStr.front());
-		//删除一个元素
+		//删除第一个数据
 		lstStr.pop_front();
 		//根据好友的id查询好友的信息
 		getInfoById(friendId,&friendInfo);
@@ -307,7 +298,7 @@ void Kernel::getInfoById(int id, PROT_FRIEND_INFO* info)
 	{
 		info->status = DEF_STATUS_OFFLINE;
 	}
-	//连接数据库根据用户id查询用户的昵称，签名，头像id
+	//从数据库根据用户id查询用户的昵称，签名和头像id
 	list<string>lstStr;
 	char sqlBuf[1024] = "";
 	sprintf_s(sqlBuf,"select name,feeling,iconid from t_user where id=%d;",id);
@@ -316,7 +307,7 @@ void Kernel::getInfoById(int id, PROT_FRIEND_INFO* info)
 		cout<< "查询数据库失败：" << sqlBuf << endl;
 		return;
 	}
-	//从list取出查询结果
+	//从list中取出查询结果
 	if (3==lstStr.size())
 	{
 		//取出昵称，删除list中的数据
@@ -331,7 +322,7 @@ void Kernel::getInfoById(int id, PROT_FRIEND_INFO* info)
 	}
 	else
 	{
-		cout << "根据用户id查询用户的昵称，签名，头像id失败:" <<sqlBuf<< endl;
+		cout << "根据用户id查询用户的昵称，签名，和头像id失败:" <<sqlBuf<< endl;
 	}
 
 }
@@ -355,9 +346,9 @@ void Kernel::dealOfflineRq(char* data, int len, unsigned long from)
 	int friendId = 0;
 	while (lstStr.size()>0)
 	{
-		//1.3取出一个好友id
+		//1.3取出第一个好友id
 		friendId = stoi(lstStr.front());
-		//1.4删除一个元素
+		//1.4删除第一个数据
 		lstStr.pop_front();
 		//1.5判断好友是否在线，在线就把下线请求转发给好友
 		if (m_mapIdToSocket.count(friendId)>0)
@@ -366,15 +357,15 @@ void Kernel::dealOfflineRq(char* data, int len, unsigned long from)
 		}
 	
 	}
-	//2.清理下线用户的资源
-	//在map中查找下线用户的存储节点
+	//2.回收下线用户的资源
+	//从map中查找下线用户的存储节点
 	auto ite = m_mapIdToSocket.find(rq->myid);
 	if (ite!=m_mapIdToSocket.end())
 	{//判断是否找到
 		//关闭当前用户的socket
 		closesocket(ite->second);
 
-		//把无效节点从map移除
+		//把无效节点从map中移除
 		m_mapIdToSocket.erase(ite);
 	}
 
@@ -393,7 +384,7 @@ void Kernel::dealChatRq(char* data, int len, unsigned long from)
 	}
 	else
 	{
-		//好友不在线，就给客户端A回复发送失败，B不在线
+		//好友不在线，就给客户端A回复聊天失败，B不在线
 		PROT_CHATMSG_RS rs;
 		rs.result = DEF_CHATMSG_FAIL;
 		rs.fromid = rq->friendId;
@@ -420,11 +411,11 @@ void Kernel::dealAddFriendRq(char* data, int len, unsigned long from)
 	//2.判断查询结果是否为空
 	if (0 == lstStr.size())
 	{
-		//3.没有这个用户（用户名不存在），添加好友失败，DEF_ADD_FRIEND_NOTEXIST
+		//3.没有用户叫这个名字，添加好友失败，DEF_ADD_FRIEND_NOTEXIST
 		PROT_ADD_FRIEND_RS rs(rq->myid, 0, DEF_ADD_FRIEND_NOTEXIT);
 		strcpy_s(rs.fromname, sizeof(rs.fromname), rq->friendname);
 
-		//把添加结果回复给发起添加的客户端
+		//把添加结果返回给发起请求的客户端
 		m_pMediator->sendData((char*)&rs, sizeof(rs), from);
 
 		/*PROT_ADD_FRIEND_RS rs;
@@ -443,7 +434,7 @@ void Kernel::dealAddFriendRq(char* data, int len, unsigned long from)
 		//5.判断好友是否在线
 		if (m_mapIdToSocket.count(friendId) > 0)
 		{
-			//6.好友在线，把添加好友请求转发给好友
+			//6.好有在线，把添加好友请求转发给好友
 			m_pMediator->sendData(data, len, m_mapIdToSocket[friendId]);
 		}
 		else
@@ -452,7 +443,7 @@ void Kernel::dealAddFriendRq(char* data, int len, unsigned long from)
 			PROT_ADD_FRIEND_RS rs(rq->myid, friendId, DEF_ADD_FRIEND_OFFLINE);
 			strcpy_s(rs.fromname, sizeof(rs.fromname), rq->friendname);
 
-			//把添加结果回复给发起添加的客户端
+			//把添加结果返回给发起请求的客户端
 			m_pMediator->sendData((char*)&rs, sizeof(rs), from);
 		}
 	}
@@ -466,7 +457,7 @@ void Kernel::dealAddFriendRs(char* data, int len, unsigned long from)
 	//1.判断对方是否同意
 	if (DEF_ADD_FRIEND_ACCEPT == rs->result)
 	{
-		//2.如果同意，把好友关系写入数据库
+		//2.如果同意，把好友关系写入数据库中
 		char sql[1024] = "";//装sql语句
 		sprintf_s(sql, "insert into t_friend values(%d,%d);", rs->destid, rs->fromid);
 		if (!m_sql.UpdateMySql(sql))
@@ -480,10 +471,10 @@ void Kernel::dealAddFriendRs(char* data, int len, unsigned long from)
 			cout << "插入数据库失败 " << sql << endl;
 			return;
 		}
-		//3.刷新双方好友列表
+		//3.更新双端好友列表
 		sendUserInfoAndFriend(rs->destid);
 	}
-	//4.把添加结果回复客户端
+	//4.把添加结果返回给客户端
 	if (m_mapIdToSocket.count(rs->destid))
 	{
 		m_pMediator->sendData(data, len, m_mapIdToSocket[rs->destid]);
@@ -492,5 +483,41 @@ void Kernel::dealAddFriendRs(char* data, int len, unsigned long from)
 	else
 	{
 		cout << "A客户端没有收到添加好友的回复" << rs->destid << endl;
+	}
+}
+//handle heartbeat request: record last heartbeat time and reply to client
+void Kernel::dealHeartbeatRq(char* data, int len, unsigned long from)
+{
+	cout << __func__;
+	PROT_HEARTBEAT_RQ* rq = (PROT_HEARTBEAT_RQ*)data;
+	//record the latest heartbeat time of this user
+	m_mapIdToLastHeartbeat[rq->userId] = time(nullptr);
+	//reply heartbeat to the client
+	PROT_HEARTBEAT_RS rs(rq->userId);
+	m_pMediator->sendData((char*)&rs, sizeof(rs), from);
+}
+
+//handle delete-friend request: delete friend relation in both directions
+void Kernel::dealDeleteFriendRq(char* data, int len, unsigned long from)
+{
+	cout << __func__;
+	PROT_DELETE_FRIEND_RQ* rq = (PROT_DELETE_FRIEND_RQ*)data;
+
+	//delete friend relation in both directions from database
+	char sqlBuf[1024] = "";
+	sprintf_s(sqlBuf, "delete from t_friend where idA=%d and idB=%d;", rq->myid, rq->friendId);
+	m_sql.UpdateMySql(sqlBuf);
+	sprintf_s(sqlBuf, "delete from t_friend where idA=%d and idB=%d;", rq->friendId, rq->myid);
+	m_sql.UpdateMySql(sqlBuf);
+
+	//reply to the side that initiated the deletion
+	PROT_DELETE_FRIEND_RS rs(0, rq->friendId);
+	m_pMediator->sendData((char*)&rs, sizeof(rs), from);
+
+	//notify the deleted side if it is online
+	if (m_mapIdToSocket.count(rq->friendId) > 0)
+	{
+		PROT_DELETE_FRIEND_RS rs2(0, rq->myid);
+		m_pMediator->sendData((char*)&rs2, sizeof(rs2), m_mapIdToSocket[rq->friendId]);
 	}
 }

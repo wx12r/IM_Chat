@@ -28,6 +28,7 @@ Kernel::Kernel(QObject *parent) : QObject(parent),m_pLoginDia(new LoginDia),m_pM
     m_pArrProtFun[DEF_ADD_FRIEND_RQ-DEF_BASE_PACKAGETYPE]=&Kernel::dealAddFriendRq;
     m_pArrProtFun[DEF_FRIEND_OFFLINE-DEF_BASE_PACKAGETYPE]=&Kernel::dealFriendOffline;
     m_pArrProtFun[DEF_HEARTBEAT_RS-DEF_BASE_PACKAGETYPE]=&Kernel::dealHeartbeatRs;
+    m_pArrProtFun[DEF_DELETE_FRIEND_RS-DEF_BASE_PACKAGETYPE]=&Kernel::dealDeleteFriendRs;
 
 
     //绑定注册的
@@ -105,6 +106,7 @@ void Kernel::dealLoginRs (char* pbuf,int len ,long from)
             //保证m_pMainWidget创建后，才能绑定
             connect(m_pMainWidget,SIGNAL(signals_SendMsgToKernel(int ,QString)),this,SLOT(slots_recvMsgToServer(int ,QString)));
             connect(m_pMainWidget,SIGNAL(signals_addFriend(QString)),this,SLOT(slots_addFriend(QString)));
+            connect(m_pMainWidget,SIGNAL(signals_deleteFriend(int)),this,SLOT(slots_deleteFriend(int)));
             connect(m_pMainWidget,SIGNAL(signals_notifyOffline()),this,SLOT(slots_dealMyOffline()));
         }
         //登录成功后启动心跳定时器，30秒一次
@@ -198,6 +200,12 @@ void Kernel::slots_addFriend(QString friName)
    strcpy_s(addFriRq.friendname,DEF_NAME_LEN,friName.toLocal8Bit().constData());
    m_pMediator->sendData((char*)&addFriRq, sizeof(addFriRq), 0);
 }
+//删除好友，向服务端发送请求
+void Kernel::slots_deleteFriend(int friendId)
+{
+   PROT_DELETE_FRIEND_RQ deleteFriRq(m_pMainWidget->getMyId(),friendId);
+   m_pMediator->sendData((char*)&deleteFriRq, sizeof(deleteFriRq), 0);
+}
 void Kernel::dealAddFriendRs(char* pbuf,int len ,long from)
 {
         PROT_ADD_FRIEND_RS* pAddFriRs=(PROT_ADD_FRIEND_RS*)pbuf;
@@ -284,4 +292,12 @@ void Kernel::slots_sendHeartbeat()
 void Kernel::dealHeartbeatRs(char* pbuf,int len,long from)
 {
     //收到心跳回复，什么也不用做
+}
+//处理删除好友的回复
+void Kernel::dealDeleteFriendRs(char* pbuf, int len, long from)
+{
+    PROT_DELETE_FRIEND_RS* pRs = (PROT_DELETE_FRIEND_RS*)pbuf;
+    // 从好友列表中移除该好友
+    m_pMainWidget->removeFriend(pRs->friendId);
+    QMessageBox::information(m_pMainWidget, "提示", "好友已删除");
 }

@@ -35,6 +35,7 @@ public:
     void setFriendChatMsg(int friendId,QString msg);
     QString getMyName();
     void setFriendOffline(int friendId);
+    void removeFriend(int friendId);//从好友列表移除指定好友
 
 signals:
     void signals_SendMsgToKernel(int ,QString);
@@ -42,9 +43,11 @@ signals:
 
 
     void signals_addFriend(QString);
+    void signals_deleteFriend(int friendId);//请求Kernel删除好友
 private slots:
     void on_pb_menu_clicked();
     void on_pb_quit_clicked();
+    void slots_deleteFriendReq(int friendId);//处理好友项右键删除请求
 };
 
 #endif // MAINWIDGET_H

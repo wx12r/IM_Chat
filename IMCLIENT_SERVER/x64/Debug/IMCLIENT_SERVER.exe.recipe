@@ -2,7 +2,7 @@
 <Project>
   <ProjectOutputs>
     <ProjectOutput>
-      <FullPath>D:\VS_Imclient\IMCLIENT_SERVER\x64\Debug\IMCLIENT_SERVER.exe</FullPath>
+      <FullPath>D:\IMCLIENT_SERVER\x64\Debug\IMCLIENT_SERVER.exe</FullPath>
     </ProjectOutput>
   </ProjectOutputs>
   <ContentFiles />
